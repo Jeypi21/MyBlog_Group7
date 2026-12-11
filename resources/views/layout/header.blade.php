@@ -15,6 +15,9 @@
         <li class="nav-item">
           <a class="nav-link" href="{{ route('create.blog') }}">New Blog</a>
         </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ route('show_trash') }}">Trash</a>
+        </li>
       </ul>
     </div>
   </div>

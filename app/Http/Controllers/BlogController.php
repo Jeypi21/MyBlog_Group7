@@ -57,4 +57,15 @@ class BlogController extends Controller
 
         return view('blog.list', compact('blogs'));
     }
+
+    public function destroy()
+    {
+
+    }
+
+    public function destroyIndex()
+    {
+        
+        return view('blog.trash');
+    }
 }

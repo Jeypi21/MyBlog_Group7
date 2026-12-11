@@ -15,6 +15,9 @@ Route::post('create', [BlogController::class, 'createBlog'])->name('post.blog');
 //Show Blogs
 Route::get('blogs', [BlogController::class, 'showAllBlogs'])->name('show');
 
+//Trash
+Route::get('trash', [BlogController::class, 'destroyIndex'])->name('show_trash');
+
 Route::fallback(function(){
     return redirect('/');
 });

@@ -10,7 +10,7 @@
 <body>
     @include('layout.header')
 
-    <div class="m-3">
+    <div class="container">
         @yield('content')
     </div>
 </body>
