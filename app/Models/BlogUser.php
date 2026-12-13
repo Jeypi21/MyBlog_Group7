@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class BlogUser extends Model
 {
-    //
+    use SoftDeletes;
+    const UPDATED_AT = null;
     protected $table = 'blog_users';
 
     public function blogs()

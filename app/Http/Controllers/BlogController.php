@@ -2,36 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\BlogUser;
 use App\Models\NewBlog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class BlogController extends Controller
 {
-    public function userIndex()
-    {
-        $users = BlogUser::withCount('blogs')->get();
-
-        return view('blog.user', compact('users'));
-    }
-
     public function blogIndex()
-    {      
+    {
         $authors = DB::table('blog_users')->get();
 
         return view('blog.create', compact('authors'));
-    }
-
-    public function addUser(Request $request)
-    {
-        DB::table('blog_users')->insert([
-            'name' => $request->input('user_name'),
-            'email' => $request->input('user_email'),
-            'blogs' => 0
-        ]);
-
-        return redirect()->route('user.show');
     }
 
     public function createBlog(Request $request)
@@ -58,14 +39,15 @@ class BlogController extends Controller
         return view('blog.list', compact('blogs'));
     }
 
-    public function destroy()
+    public function destroy($id)
     {
+        NewBlog::findOrFail($id)->delete();
 
+        return redirect()->route('show')->with('success', 'Blog moved to Trash.');
     }
 
     public function destroyIndex()
     {
-        
         return view('blog.trash');
     }
 }

@@ -1,12 +1,23 @@
 <?php
 
 use App\Http\Controllers\BlogController;
+use App\Http\Controllers\TrashController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [BlogController::class, 'showAllBlogs'])->name('home');
 
-Route::get('users', [BlogController::class, 'userIndex'])->name('user.show');
-Route::post('users', [BlogController::class, 'addUser'])->name('user.add');
+//Users
+Route::resource('users', UserController::class)
+    ->except('show')
+    ->names([
+        'index'   => 'user.show',
+        'create'  => 'user.create',
+        'store'   => 'user.add',
+        'edit'    => 'user.edit',
+        'update'  => 'user.update',
+        'destroy' => 'user.delete',
+    ]);
 
 //Create Blog
 Route::get('create', [BlogController::class, 'blogIndex'])->name('create.blog');
@@ -14,10 +25,21 @@ Route::post('create', [BlogController::class, 'createBlog'])->name('post.blog');
 
 //Show Blogs
 Route::get('blogs', [BlogController::class, 'showAllBlogs'])->name('show');
+Route::resource('blogs', BlogController::class)
+    ->only('destroy')
+    ->names(['destroy' => 'blog.delete']);
 
 //Trash
-Route::get('trash', [BlogController::class, 'destroyIndex'])->name('show_trash');
+Route::resource('trash', TrashController::class)
+    ->only('index')
+    ->names(['index' => 'show_trash']);
 
-Route::fallback(function(){
+Route::resource('trash/{type}', TrashController::class)
+    ->only(['update', 'destroy'])
+    ->parameters(['{type}' => 'id'])
+    ->names(['update' => 'trash.restore', 'destroy' => 'trash.destroy'])
+    ->whereIn('type', ['users', 'blogs']);
+
+Route::fallback(function () {
     return redirect('/');
 });
