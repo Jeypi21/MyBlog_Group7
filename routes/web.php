@@ -29,6 +29,11 @@ Route::resource('blogs', BlogController::class)
     ->only('destroy')
     ->names(['destroy' => 'blog.delete']);
 
+// NEW: blog detail + comments 
+Route::get('blogs/{id}', [BlogController::class, 'showBlog'])->whereNumber('id')->name('blog.detail');
+Route::post('blogs/{id}/comments', [BlogController::class, 'storeComment'])->whereNumber('id')->name('comment.store');
+Route::delete('comments/{id}', [BlogController::class, 'destroyComment'])->whereNumber('id')->name('comment.delete');    
+
 //Trash
 Route::resource('trash', TrashController::class)
     ->only('index')

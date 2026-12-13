@@ -14,6 +14,21 @@ class NewBlog extends Model
 
     public function author()
     {
-        return $this->belongsTo(BlogUser::class, 'author_id')->withTrashed();
+    return $this->belongsTo(BlogUser::class, 'author_id')->withTrashed();
+    }
+    
+    public function category()
+    {
+    return $this->belongsTo(Category::class);
+    }
+
+    public function comments()
+    {
+    return $this->hasMany(Comment::class, 'blog_id');
+    }
+
+    public function tags()
+    {
+    return $this->belongsToMany(Tag::class, 'blog_tag', 'blog_id', 'tag_id');
     }
 }
