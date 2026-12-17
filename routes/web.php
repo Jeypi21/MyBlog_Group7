@@ -6,6 +6,11 @@ use App\Http\Controllers\TrashController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
+// Group 7
+// Cruz, Kenrick
+// Magday, John Paul
+// Novela, Ronald
+
 // Default
 Route::get('/', [BlogController::class, 'index'])->name('home');
 
