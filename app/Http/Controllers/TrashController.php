@@ -10,38 +10,69 @@ class TrashController extends Controller
 {
     public function index()
     {
-        return view('blog.trash', [
-            'users' => BlogUser::onlyTrashed()->latest('deleted_at')->get(),
-            'blogs' => NewBlog::onlyTrashed()->with('author')->latest('deleted_at')->get(),
-        ]);
+        $trashedUsers = BlogUser::onlyTrashed()
+            ->latest('deleted_at')
+            ->get();
+
+        $trashedBlogs = NewBlog::onlyTrashed()
+            ->with(['author' => fn ($query) => $query->withTrashed()])
+            ->latest('deleted_at')
+            ->get();
+
+        return view('blog.trash_section.trash', compact('trashedUsers', 'trashedBlogs'));
     }
 
-    public function update($type, $id)
+    public function restoreUser($id)
     {
-        $this->find($type, $id)->restore();
+        $user = BlogUser::onlyTrashed()->findOrFail($id);
+        $user->restore();
 
-        return back()->with('success', 'Item restored.');
+        return redirect()->route('trash.index')
+            ->with('success', 'User restored');
     }
 
-    public function destroy($type, $id)
+    public function deleteUser($id)
     {
-        $item = $this->find($type, $id);
-
-        DB::transaction(function () use ($item) {
-            if ($item instanceof BlogUser) {
-                NewBlog::withTrashed()->where('author_id', $item->id)->forceDelete();
+        $user = BlogUser::onlyTrashed()->findOrFail($id);
+        
+        // Permanently remove the user's blogs and comments (per SRS 1.6 #2)
+        $user->blogs()->withTrashed()->each(function ($blog) {
+            if (method_exists($blog, 'comments')) {
+                $blog->comments()->forceDelete();
             }
-
-            $item->forceDelete();
+            $blog->forceDelete();
         });
 
-        return back()->with('success', 'Permanently deleted.');
+        if (method_exists($user, 'comments')) {
+            $user->comments()->forceDelete();
+        }
+
+        $user->forceDelete();
+
+        return redirect()->route('trash.index')
+            ->with('success', 'User permanently deleted');
     }
 
-    private function find($type, $id)
+    public function restoreBlog($id)
     {
-        $model = $type === 'users' ? BlogUser::class : NewBlog::class;
+        $blog = NewBlog::onlyTrashed()->findOrFail($id);
+        $blog->restore();
 
-        return $model::onlyTrashed()->findOrFail($id);
+        return redirect()->route('trash.index')
+            ->with('success', 'Blog restored');
+    }
+
+    public function deleteBlog($id)
+    {
+        $blog = NewBlog::onlyTrashed()->findOrFail($id);
+
+        if (method_exists($blog, 'comments')) {
+            $blog->comments()->forceDelete();
+        }
+
+        $blog->forceDelete();
+
+        return redirect()->route('trash.index')
+            ->with('success', 'Blog permanently deleted');
     }
 }

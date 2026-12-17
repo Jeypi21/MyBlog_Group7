@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class Tag extends Model
 {
-    protected $fillable = ['name'];
+    protected $table = 'tags';
     public $timestamps = false;
+
+    public function blogs()
+    {
+        return $this->hasMany(NewBlog::class);
+    }
 }

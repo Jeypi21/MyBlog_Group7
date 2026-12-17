@@ -1,50 +1,37 @@
 <?php
 
 use App\Http\Controllers\BlogController;
+use App\Http\Controllers\CommentController;
 use App\Http\Controllers\TrashController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [BlogController::class, 'showAllBlogs'])->name('home');
+// Default
+Route::get('/', [BlogController::class, 'index'])->name('home');
 
-//Users
-Route::resource('users', UserController::class)
-    ->except('show')
-    ->names([
-        'index'   => 'user.show',
-        'create'  => 'user.create',
-        'store'   => 'user.add',
-        'edit'    => 'user.edit',
-        'update'  => 'user.update',
-        'destroy' => 'user.delete',
-    ]);
+// Users
+Route::resource('users', UserController::class);
 
-//Create Blog
-Route::get('create', [BlogController::class, 'blogIndex'])->name('create.blog');
-Route::post('create', [BlogController::class, 'createBlog'])->name('post.blog');
+// Blogs
+Route::resource('blogs', BlogController::class);
 
-//Show Blogs
-Route::get('blogs', [BlogController::class, 'showAllBlogs'])->name('show');
-Route::resource('blogs', BlogController::class)
-    ->only('destroy')
-    ->names(['destroy' => 'blog.delete']);
+// Trash
+Route::group(['prefix' => 'trash'], function(){
+    Route::get('/', [TrashController::class, 'index'])->name('trash.index');
 
-// NEW: blog detail + comments 
-Route::get('blogs/{id}', [BlogController::class, 'showBlog'])->whereNumber('id')->name('blog.detail');
-Route::post('blogs/{id}/comments', [BlogController::class, 'storeComment'])->whereNumber('id')->name('comment.store');
-Route::delete('comments/{id}', [BlogController::class, 'destroyComment'])->whereNumber('id')->name('comment.delete');    
+    Route::patch('/users/{id}/restore', [TrashController::class, 'restoreUser'])->name('user.restore');
+    Route::delete('/users/{id}/permanent-delete',[TrashController::class, 'deleteUser'])->name('user.delete');
 
-//Trash
-Route::resource('trash', TrashController::class)
-    ->only('index')
-    ->names(['index' => 'show_trash']);
+    Route::patch('/blogs/{id}/restore', [TrashController::class, 'restoreBlog'])->name('blog.restore');
+    Route::delete('/blogs/{id}/permanent-delete',[TrashController::class, 'deleteBlog'])->name('blog.delete');
 
-Route::resource('trash/{type}', TrashController::class)
-    ->only(['update', 'destroy'])
-    ->parameters(['{type}' => 'id'])
-    ->names(['update' => 'trash.restore', 'destroy' => 'trash.destroy'])
-    ->whereIn('type', ['users', 'blogs']);
+});
 
+// Comment
+Route::post('/blogs/{blog}/comments', [CommentController::class, 'store'])->name('comments.store');
+Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.delete');
+
+// Fallback
 Route::fallback(function () {
     return redirect('/');
 });

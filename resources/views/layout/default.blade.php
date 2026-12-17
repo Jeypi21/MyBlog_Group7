@@ -13,7 +13,9 @@
     @include('layout.header')
 
     <div class="container">
-        @yield('content')
+        <div class="my-3">
+            @yield('content')
+        </div>
     </div>
 </body>
 

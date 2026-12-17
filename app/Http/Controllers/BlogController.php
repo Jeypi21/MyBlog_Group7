@@ -3,122 +3,141 @@
 namespace App\Http\Controllers;
 
 use App\Models\BlogUser;
-use App\Models\NewBlog;
 use App\Models\Category;
-use App\Models\Comment;
+use App\Models\NewBlog;
+use App\Models\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class BlogController extends Controller
 {
-    public function blogIndex()
-    {
-        $authors = DB::table('blog_users')->get();
-        $categories = Category::orderBy('name')->get();
-        return view('blog.create', compact('authors', 'categories'));
+    /**
+     * Display a listing of the resource.
+     */
+    public function index(Request $request)
+    {   
+        $query = NewBlog::with(['author', 'category', 'tags'])
+            ->withCount('comments');
+        
+        if ($request->filled('q')) {
+            $search = $request->q;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('desc', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        if ($request->filled('tag_id')) {
+            $query->whereHas('tags', function ($q) use ($request) {
+                $q->where('tags.id', $request->tag_id);
+            });
+        }
+
+        $blogs = $query->latest()->paginate(10)->withQueryString();
+        $categories = Category::all();
+        $tags = Tag::all();
+
+        return view('blog.blog_section.list', compact('blogs', 'categories', 'tags'));
     }
 
-    public function createBlog(Request $request)
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
     {
-        $categoryId = null;
-        $name = trim($request->input('category', ''));
+        $blog = new NewBlog();
+        $authors = BlogUser::whereHas('status', function ($q) {
+            $q->where('display_name', 'Active');
+        })->get();
+        $categories = Category::all();
+        $tags = Tag::all();
 
-         if ($name !== '') {
-        $categoryId = Category::firstOrCreate(['name' => $name])->id;
-        }       
+        return view('blog.blog_section.create', compact('blog', 'authors', 'categories', 'tags'));
+    }
 
-        DB::table('create_blogs')->insert([
-            'author_id' => $request->input('author'),
-            'category_id' => $categoryId,  
-            'title' => $request->input('title'),
-            'desc' => $request->input('description'),
-            'body' => $request->input('body'),
-            'created_at' => now()
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'author_id'   => ['required', 'exists:blog_users,id'],
+            'category_id' => ['nullable', 'exists:categories,id'],
+            'title'       => ['required', 'string', 'max:255'],
+            'desc'        => ['nullable', 'string', 'max:255'],
+            'body'        => ['required', 'string'],
+            'tags'        => ['nullable', 'array'],
+            'tags.*'      => ['exists:tags,id'],
         ]);
 
-        return redirect()->route('show');
+        $blog = NewBlog::create($validated);
+        $blog->tags()->sync($request->input('tags', []));
+
+        return redirect()->route('blogs.show', $blog->id)
+            ->with('success', 'Blog published');
     }
 
-    public function showAllBlogs(Request $request)
+    /**
+     * Display the specified resource.
+     */
+    public function show(NewBlog $blog)
     {
-        $hasCategoryColumn = Schema::hasColumn('create_blogs', 'category');
+        $blog->load(['author', 'category', 'tags', 'comments.author']);
+        $authors = BlogUser::whereHas('status', function ($q) {
+        $q->where('display_name', 'Active');
+    })->get();
 
-        $blogs = NewBlog::query()
-            ->with('author')
-            ->when($request->filled('q'), function ($query) use ($request) {
-                $query->where('title', 'like', '%' . $request->q . '%');
-            })
-            ->when($request->filled('author'), function ($query) use ($request) {
-                $query->where('author_id', $request->author);
-            })
-            ->when($hasCategoryColumn && $request->filled('category'), function ($query) use ($request) {
-                $query->where('category', $request->category);
-            })
-            ->when($request->tag, fn ($query, $tag) =>
-                 $query->whereHas('tags', fn ($t) => $t->where('name', $tag)))
-            ->latest()
-            ->paginate(9)
-            ->withQueryString();
-
-        $authors = DB::table('blog_users')->orderBy('name')->get();
-
-        $categories = $hasCategoryColumn
-            ? DB::table('create_blogs')
-                ->whereNull('deleted_at')
-                ->whereNotNull('category')
-                ->where('category', '!=', '')
-                ->distinct()
-                ->orderBy('category')
-                ->pluck('category')
-                ->map(fn ($name) => (object) ['id' => $name, 'name' => $name])
-            : collect();
-
-        return view('blog.list', compact('blogs', 'authors', 'categories'));
-    }
-    public function showBlog($id)
-    {
-    $blog = NewBlog::with(['author', 'category', 'tags'])->findOrFail($id);
-
-    return view('blog.show', [
-        'blog'     => $blog,
-        'comments' => $blog->comments()->with('user')->orderByDesc('id')->get(),
-        'users'    => BlogUser::all(),
-    ]);
+    return view('blog.blog_section.show', compact('blog', 'authors'));
     }
 
-    public function storeComment(Request $request, $id)
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(NewBlog $blog)
     {
-    $blog = NewBlog::findOrFail($id);
+        $authors = BlogUser::whereHas('status', function ($q) {
+            $q->where('display_name', 'Active');
+        })->get();
+        $categories = Category::all();
+        $tags = Tag::all();
 
-    $data = $request->validate([
-        'user_id' => 'required|exists:blog_users,id',
-        'body'    => 'required|string|max:1000',
-    ]);
-
-    $blog->comments()->create($data);
-
-    return redirect()->route('blog.detail', $id)->with('success', 'Comment posted.');
+    return view('blog.blog_section.create', compact('blog', 'authors', 'categories', 'tags'));
     }
 
-    public function destroyComment($id)
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, NewBlog $blog)
     {
-    $comment = Comment::findOrFail($id);
-    $blogId = $comment->blog_id;
-    $comment->delete();
+        $validated = $request->validate([
+            'author_id'   => ['required', 'exists:blog_users,id'],
+            'category_id' => ['nullable', 'exists:categories,id'],
+            'title'       => ['required', 'string', 'max:255'],
+            'desc'        => ['nullable', 'string', 'max:255'],
+            'body'        => ['required', 'string'],
+            'tags'        => ['nullable', 'array'],
+            'tags.*'      => ['exists:tags,id'],
+        ]);
 
-    return redirect()->route('blog.detail', $blogId)->with('success', 'Comment deleted.');
+        $blog->update($validated);
+        $blog->tags()->sync($request->input('tags', []));
+
+        return redirect()->route('blogs.show', $blog->id)
+            ->with('success', 'Blog updated');
     }
 
-    public function destroy($id)
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(NewBlog $blog)
     {
-        NewBlog::findOrFail($id)->delete();
+        $blog->delete();
 
-        return redirect()->route('show')->with('success', 'Blog moved to Trash.');
-    }
-
-    public function destroyIndex()
-    {
-        return view('blog.trash');
+        return redirect()->route('blogs.index')
+            ->with('success', 'Blog moved to Trash');
     }
 }
