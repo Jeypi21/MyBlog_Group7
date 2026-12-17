@@ -20,7 +20,7 @@
                         <div>
                             <span class="fw-medium">{{ $user->name }}</span>
                             <span class="text-muted small">
-                                &middot; deleted {{ $user->deleted_at->diffForHumans() }} //convert timestamp | liek 5 minutes ago
+                                &middot; deleted {{ $user->deleted_at->diffForHumans() }} {{-- convert timestamp | liek 5 minutes ago --}}
                             </span>
                         </div>
 
