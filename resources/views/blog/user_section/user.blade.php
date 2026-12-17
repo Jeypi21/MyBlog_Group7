@@ -29,7 +29,7 @@
             </select>
 
             <button type="submit" class="btn btn-dark">Filter</button>
-            <a href="" class="text-muted text-decoration-none small px-1">Reset</a>
+            <a href="{{ route('users.index') }}" class="text-muted text-decoration-none small px-1">Reset</a>
         </form>
     </div>
     
